@@ -1,0 +1,34 @@
+version: 2
+updates:
+  # Rust/Cargo dependencies
+  # No groups: every crate gets its own PR so updates can be reviewed and
+  # merged one by one.
+  - package-ecosystem: "cargo"
+    directory: "/"
+    target-branch: "main"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "Europe/Paris"
+    open-pull-requests-limit: 10
+    commit-message:
+      prefix: "⬆️ (deps)"
+      prefix-development: "⬆️ (deps-dev)"
+    labels:
+      - "dependencies"
+      - "rust"
+
+  # Docker dependencies
+  - package-ecosystem: "docker"
+    directory: "/"
+    target-branch: "main"
+    schedule:
+      interval: "daily"
+      time: "07:00"
+      timezone: "Europe/Paris"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "⬆️ (docker)"
+    labels:
+      - "dependencies"
+      - "docker"
