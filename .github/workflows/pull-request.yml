@@ -1,0 +1,120 @@
+name: Pull Request CI
+
+on:
+  pull_request:
+  # Runs on main too so caches (cargo, Docker layers) are saved where every
+  # PR can read them; PR-scoped caches aren't shared.
+  push:
+    branches:
+      - main
+
+# Cancel superseded runs for the same PR.
+concurrency:
+  group: pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Detects which areas a PR touches so unrelated jobs are skipped. Skipped
+  # jobs count as success for the aggregate CI job below, so the required
+  # check still resolves (workflow-level `paths:` would leave it pending).
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    outputs:
+      rust: ${{ steps.filter.outputs.rust }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Filter changed paths
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            rust: &rust
+              - .github/workflows/pull-request.yml
+              - Cargo.*
+              - src/**
+              - tests/**
+              - scanner.regex
+            docker:
+              - *rust
+              - Dockerfile
+              - .dockerignore
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      - name: Clippy
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+  test:
+    name: Test
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+
+      # Unit tests, then tests/e2e.rs against the built binary.
+      - name: Run tests
+        run: cargo test --locked
+
+  docker:
+    name: Docker build
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Layers come from the GitHub Actions cache; only main writes it, PRs
+      # only read.
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          cache-from: type=gha,scope=vestibule
+          cache-to: ${{ github.event_name == 'push' && 'type=gha,scope=vestibule,mode=max' || '' }}
+
+  # Single required check: goes red as soon as any job above fails, so branch
+  # protection only has to track this one job.
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    if: always()
+    needs: [changes, lint, test, docker]
+    steps:
+      - name: Fail if any job failed or was cancelled
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: |
+          echo "One or more jobs did not succeed:"
+          echo '${{ toJSON(needs) }}'
+          exit 1
