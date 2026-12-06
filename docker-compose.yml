@@ -1,0 +1,22 @@
+# Vestibule: auth-request gate in front of Caddy (forward_auth to vestibule:8080 on the
+# caddy network). Writes every request to logs/vestibule.log, holds a new IP's requests
+# 50 ms during its first 10 s, refuses scanner paths (scanner.regex) and the IP behind
+# them. A log-watching ban tool reads logs/vestibule.log.
+services:
+  vestibule:
+    image: vestibule:0.2.0
+    build: .
+    container_name: vestibule
+    restart: unless-stopped
+    environment:
+      VESTIBULE_HOLD_MS: "50"
+      VESTIBULE_WATCH_MS: "10000"
+      VESTIBULE_FORGET_MS: "600000"
+      VESTIBULE_LOG_FILE: /logs/vestibule.log
+    volumes:
+      - ./logs:/logs
+
+networks:
+  default:
+    name: caddy
+    external: true
