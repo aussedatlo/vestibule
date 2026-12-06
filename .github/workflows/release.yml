@@ -1,0 +1,86 @@
+name: Release
+
+# A push to main whose Cargo.toml version has no tag yet is a release: push the
+# image, then create the tag and GitHub Release. Both happen here because a tag
+# pushed with GITHUB_TOKEN would not trigger another workflow.
+on:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Check for a new version
+        id: version
+        run: |
+          v=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$v" >/dev/null; then
+            echo "v$v already released"
+            echo "new=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "new=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Extract release notes
+        if: steps.version.outputs.new == 'true'
+        run: |
+          awk -v h="## v${{ steps.version.outputs.version }} " \
+            'index($0,h)==1{f=1;next} /^## /&&f{exit} f' CHANGELOG.md > notes.md
+          test -s notes.md || { echo "No CHANGELOG.md section for this version"; exit 1; }
+
+      - name: Set up Docker Buildx
+        if: steps.version.outputs.new == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        if: steps.version.outputs.new == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags
+        if: steps.version.outputs.new == 'true'
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/aussedatlo/vestibule
+          tags: |
+            type=semver,pattern={{version}},value=v${{ steps.version.outputs.version }}
+            type=semver,pattern={{major}}.{{minor}},value=v${{ steps.version.outputs.version }}
+            type=raw,value=latest
+
+      - name: Build and push image
+        if: steps.version.outputs.new == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=vestibule
+
+      # Last, so a failed image push can simply be re-run.
+      - name: Create tag and GitHub Release
+        if: steps.version.outputs.new == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          v=v${{ steps.version.outputs.version }}
+          gh release create "$v" --target "$GITHUB_SHA" --title "$v" --notes-file notes.md

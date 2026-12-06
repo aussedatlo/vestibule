@@ -27,7 +27,7 @@ Format: `<gitmoji> (<scope>): <summary>`
 
 ## Scopes
 
-`core` (src/), `e2e`, `docker`, `deps`, `readme`, `ci`, or a feature name (`scanner`, `hold`, `log`). Omit `(<scope>)` only if nothing fits.
+`core` (src/), `e2e`, `docker`, `deps`, `readme`, `ci`, `release`, or a feature name (`scanner`, `hold`, `log`). Omit `(<scope>)` only if nothing fits.
 
 ## Gitmoji
 
@@ -52,6 +52,7 @@ Format: `<gitmoji> (<scope>): <summary>`
 | 🔒️      | security                   |
 | 🚚      | move / rename              |
 | 🐳      | Docker                     |
+| 🔖      | release (`/release` skill) |
 
 Full list: https://gitmoji.dev.
 

@@ -4,7 +4,7 @@
 # them. A log-watching ban tool reads logs/vestibule.log.
 services:
   vestibule:
-    image: vestibule:0.2.0
+    image: ghcr.io/aussedatlo/vestibule:0.2.0
     build: .
     container_name: vestibule
     restart: unless-stopped
