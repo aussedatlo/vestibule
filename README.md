@@ -1,4 +1,19 @@
-# vestibule
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo-light.svg" alt="vestibule logo: a burst of requests held at a wall while two pass through" width="120">
+  </picture>
+</p>
+
+<h1 align="center">vestibule</h1>
+
+<p align="center">
+  <a href="https://github.com/aussedatlo/vestibule/actions/workflows/pull-request.yml"><img src="https://img.shields.io/github/actions/workflow/status/aussedatlo/vestibule/pull-request.yml?branch=main&label=ci" alt="CI"></a>
+  <a href="https://github.com/aussedatlo/vestibule/actions/workflows/coverage.yml"><img src="https://img.shields.io/github/actions/workflow/status/aussedatlo/vestibule/coverage.yml?branch=main&label=coverage" alt="Coverage"></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Faussedatlo%2Fvestibule%2Fmain%2FCargo.toml&query=%24.package.version&label=version&color=ff7a1a" alt="Version"></a>
+  <img src="https://img.shields.io/badge/rust-2021-10223a?logo=rust" alt="Rust 2021">
+  <a href="docker-compose.yml"><img src="https://img.shields.io/badge/docker-compose-10223a?logo=docker&logoColor=white" alt="Docker Compose"></a>
+</p>
 
 A tiny Rust service that a reverse proxy asks before each request: Caddy `forward_auth`, nginx
 `auth_request`, Traefik `forwardAuth`, or anything that sends a subrequest and acts on its status.
